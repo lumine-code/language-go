@@ -1,13 +1,15 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { Point } = require("lumine");
 const fs = require("fs");
 const path = require("path");
 
 const packagePath = (name) => {
-  const sibling = path.resolve(__dirname, "..", "..", name);
+  const sibling = path.resolve(__dirname, "../../..", name);
   return fs.existsSync(sibling) ? sibling : name;
 };
 
-const highlightsPath = path.join(__dirname, "..", "grammars", "go-highlights.scm");
+const highlightsPath = path.join(__dirname, "../..", "grammars", "go-highlights.scm");
 
 describe("WASM Tree-sitter Go grammar", () => {
   beforeEach(async () => {
@@ -15,18 +17,18 @@ describe("WASM Tree-sitter Go grammar", () => {
   });
 
   it("passes grammar tests", async () => {
-    await runGrammarTests(path.join(__dirname, "fixtures", "sample.go"), /\/\//);
+    await runGrammarTests(path.join(__dirname, "../../spec/fixtures", "sample.go"), /\/\//);
   });
 
   async function openFixture(name) {
-    const editor = await lumine.workspace.open(path.join(__dirname, "fixtures", name));
+    const editor = await lumine.workspace.open(path.join(__dirname, "../../spec/fixtures", name));
     await editor.languageMode.ready;
     return editor;
   }
 
   function scopesAt(editor, needle, offset = 0) {
     const index = editor.getText().indexOf(needle);
-    expect(index).not.toBe(-1);
+    assert.notEqual(index, -1);
     const position = editor.getBuffer().positionForCharacterIndex(index + offset);
     return editor.scopeDescriptorForBufferPosition(position).getScopesArray();
   }
@@ -40,36 +42,41 @@ describe("WASM Tree-sitter Go grammar", () => {
   it("selects and highlights go.mod files", async () => {
     const editor = await openFixture("sample.go.mod");
 
-    expect(editor.getGrammar().scopeName).toBe("source.mod");
-    expect(scopesAt(editor, "module")).toContain("keyword.control.go-mod");
-    expect(scopesAt(editor, "example.com/lumine/sample")).toContain("string.unquoted.path.go-mod");
+    assert.equal(editor.getGrammar().scopeName, "source.mod");
+    assert.ok(scopesAt(editor, "module").includes("keyword.control.go-mod"));
+    assert.ok(
+      scopesAt(editor, "example.com/lumine/sample").includes("string.unquoted.path.go-mod"),
+    );
   });
 
   it("selects and highlights go.sum files", async () => {
     const editor = await openFixture("sample.go.sum");
 
-    expect(editor.getGrammar().scopeName).toBe("source.sum");
-    expect(scopesAt(editor, "github.com/tree-sitter/go-tree-sitter")).toContain(
-      "string.unquoted.path.gosum",
+    assert.equal(editor.getGrammar().scopeName, "source.sum");
+    assert.ok(
+      scopesAt(editor, "github.com/tree-sitter/go-tree-sitter").includes(
+        "string.unquoted.path.gosum",
+      ),
     );
-    expect(scopesAt(editor, "h1:", 3)).toContain("string.unquoted.checksum.gosum");
+    assert.ok(scopesAt(editor, "h1:", 3).includes("string.unquoted.checksum.gosum"));
   });
 
   it("selects and highlights Go text templates", async () => {
     const editor = await openFixture("sample.gotmpl");
 
-    expect(editor.getGrammar().scopeName).toBe("source.gotemplate");
-    expect(scopesAt(editor, "define")).toContain("keyword.control.directive.gotemplate");
-    expect(scopesAt(editor, "printf")).toContain("support.function.builtin.gotemplate");
+    assert.equal(editor.getGrammar().scopeName, "source.gotemplate");
+    assert.ok(scopesAt(editor, "define").includes("keyword.control.directive.gotemplate"));
+    assert.ok(scopesAt(editor, "printf").includes("support.function.builtin.gotemplate"));
   });
 
   it("selects the Go HTML template wrapper", async () => {
     await lumine.packages.activatePackage("language-html");
     const editor = await openFixture("sample.gohtml");
 
-    expect(editor.getGrammar().scopeName).toBe("text.html.gohtml");
-    expect(scopesAt(editor, "if")).toContain("keyword.control.conditional.gotemplate");
-    expect(scopesAt(editor, "<h1>", 1).some((scope) => scope.startsWith("entity.name.tag"))).toBe(
+    assert.equal(editor.getGrammar().scopeName, "text.html.gohtml");
+    assert.ok(scopesAt(editor, "if").includes("keyword.control.conditional.gotemplate"));
+    assert.equal(
+      scopesAt(editor, "<h1>", 1).some((scope) => scope.startsWith("entity.name.tag")),
       true,
     );
   });
@@ -85,9 +92,9 @@ describe("WASM Tree-sitter Go grammar", () => {
       const layers = editor.languageMode
         .getAllInjectionLayers()
         .filter((layer) => layer.grammar.scopeName === "text.html.basic");
-      expect(layers.length).toBe(1);
-      expect(layers[0].tree.rootNode.hasError).toBe(false);
-      expect(layers[0].tree.rootNode.descendantsOfType("attribute").length).toBe(1);
+      assert.equal(layers.length, 1);
+      assert.equal(layers[0].tree.rootNode.hasError, false);
+      assert.equal(layers[0].tree.rootNode.descendantsOfType("attribute").length, 1);
     } finally {
       editor.destroy();
     }
@@ -101,14 +108,14 @@ describe("WASM Tree-sitter Go grammar", () => {
       ["gohtml", "text.html.gohtml"],
       ["gohtmltmpl", "text.html.gohtml"],
     ]) {
-      expect(lumine.grammars.treeSitterGrammarForLanguageString(alias)?.scopeName).toBe(scopeName);
+      assert.equal(lumine.grammars.treeSitterGrammarForLanguageString(alias)?.scopeName, scopeName);
     }
   });
 
   it("keeps parameter and composite-literal delimiters leaf-rooted", async () => {
     const querySource = fs.readFileSync(highlightsPath, "utf8");
-    expect(querySource).not.toMatch(/\((?:composite_literal|parameter_list)\s*\n\s*(?:body:|")/);
-    expect(querySource).toContain('(#is? test.typeAt "parent parameter_list")');
+    assert.doesNotMatch(querySource, /\((?:composite_literal|parameter_list)\s*\n\s*(?:body:|")/);
+    assert.ok(querySource.includes('(#is? test.typeAt "parent parameter_list")'));
 
     const editor = await lumine.workspace.open();
     const text = 'package p\nvar empty = ""\nfunc f(value int) { _ = []int{1, 2} }';
@@ -121,23 +128,31 @@ describe("WASM Tree-sitter Go grammar", () => {
         .scopeDescriptorForBufferPosition(editor.getBuffer().positionForCharacterIndex(index))
         .getScopesArray();
 
-    expect(scopesAt(text.indexOf("f(") + 1)).toContain(
-      "punctuation.definition.parameters.begin.bracket.round.go",
+    assert.ok(
+      scopesAt(text.indexOf("f(") + 1).includes(
+        "punctuation.definition.parameters.begin.bracket.round.go",
+      ),
     );
-    expect(scopesAt(text.indexOf(") {"))).toContain(
-      "punctuation.definition.parameters.end.bracket.round.go",
+    assert.ok(
+      scopesAt(text.indexOf(") {")).includes(
+        "punctuation.definition.parameters.end.bracket.round.go",
+      ),
     );
-    expect(scopesAt(text.indexOf("int{") + 3)).toContain(
-      "punctuation.definition.struct.begin.bracket.curly.go",
+    assert.ok(
+      scopesAt(text.indexOf("int{") + 3).includes(
+        "punctuation.definition.struct.begin.bracket.curly.go",
+      ),
     );
-    expect(scopesAt(text.indexOf("2}") + 1)).toContain(
-      "punctuation.definition.struct.end.bracket.curly.go",
+    assert.ok(
+      scopesAt(text.indexOf("2}") + 1).includes(
+        "punctuation.definition.struct.end.bracket.curly.go",
+      ),
     );
     const emptyString = text.indexOf('""');
-    expect(scopesAt(emptyString)).toContain("punctuation.definition.string.begin.go");
-    expect(scopesAt(emptyString)).not.toContain("punctuation.definition.string.end.go");
-    expect(scopesAt(emptyString + 1)).toContain("punctuation.definition.string.end.go");
-    expect(scopesAt(emptyString + 1)).not.toContain("punctuation.definition.string.begin.go");
+    assert.ok(scopesAt(emptyString).includes("punctuation.definition.string.begin.go"));
+    assert.ok(!scopesAt(emptyString).includes("punctuation.definition.string.end.go"));
+    assert.ok(scopesAt(emptyString + 1).includes("punctuation.definition.string.end.go"));
+    assert.ok(!scopesAt(emptyString + 1).includes("punctuation.definition.string.begin.go"));
   });
 
   it("keeps leaf-rooted captures viewport-local and bounded", async () => {
@@ -156,8 +171,8 @@ describe("WASM Tree-sitter Go grammar", () => {
       endPosition: new Point(406, 0),
     });
 
-    expect(captures.length).toBeLessThanOrEqual(19000);
-    expect(tileCaptures.length).toBeLessThanOrEqual(115);
+    assert.ok(captures.length <= 19000);
+    assert.ok(tileCaptures.length <= 115);
 
     const multiline = ["package p", "var x = T{", ...Array(6000).fill("  A: 1,"), "}"].join("\r\n");
     editor.setText(multiline);
@@ -167,18 +182,19 @@ describe("WASM Tree-sitter Go grammar", () => {
       startPosition: new Point(closingRow, 0),
       endPosition: new Point(closingRow, 1),
     });
-    expect(
+    assert.equal(
       closingCaptures.some(
         ({ name, node }) =>
           name === "punctuation.definition.struct.end.bracket.curly.go" &&
           node.startPosition.row === closingRow,
       ),
-    ).toBe(true);
+      true,
+    );
 
     const options = {
       startPosition: new Point(3000, 0),
       endPosition: new Point(3006, 0),
     };
-    expect((await highlightCaptures(editor, options)).length).toBeLessThanOrEqual(100);
+    assert.ok((await highlightCaptures(editor, options)).length <= 100);
   });
 });

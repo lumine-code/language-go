@@ -1,8 +1,10 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("go conservative indentation", () => {
   let editor;
   beforeEach(async () => {
     editor = null;
-    jasmine.useRealClock();
+
     await lumine.packages.activatePackage("language-go");
   });
   afterEach(() => editor?.destroy());
@@ -13,46 +15,46 @@ describe("go conservative indentation", () => {
     }
     editor.update({ autoIndent: true, tabLength: 2, softTabs: true });
     editor.setText(text);
-    expect(await editor.whenGrammarSettled()).toBe(true);
+    assert.equal(await editor.whenGrammarSettled(), true);
   }
   describe("go", () => {
     it("indents Enter inside a block", async () => {
       await start("indentation.go", "func main() {\n}");
       editor.setCursorBufferPosition([0, Infinity]);
       await editor.insertNewline();
-      expect(editor.lineTextForBufferRow(1)).toBe("  ");
+      assert.equal(editor.lineTextForBufferRow(1), "  ");
     });
     it("dedents a typed closing brace", async () => {
       await start("indentation.go", "func main() {\n  run()\n  ");
       editor.setCursorBufferPosition([2, Infinity]);
       await editor.insertText("}", { autoIndent: true, autoDecreaseIndent: true });
       await editor.whenGrammarSettled();
-      expect(editor.lineTextForBufferRow(2)).toBe("}");
+      assert.equal(editor.lineTextForBufferRow(2), "}");
     });
     it("reindents a body and its closing delimiter once", async () => {
       await start("indentation.go", "func main() {\nrun()\n}");
       await editor.autoIndentBufferRows(0, 2);
-      expect(editor.getText()).toBe("func main() {\n  run()\n}");
+      assert.equal(editor.getText(), "func main() {\n  run()\n}");
     });
     it("does not add indent after a complete one-line block or delimiters in a comment", async () => {
       for (const text of ["func main() { run() }", "// { [ ("]) {
         await start("indentation.go", text);
         editor.moveToEndOfLine();
         await editor.insertNewline();
-        expect(editor.lineTextForBufferRow(1)).toBe("");
+        assert.equal(editor.lineTextForBufferRow(1), "");
       }
     });
     it("preserves multiline literal whitespace during reindent", async () => {
       const source = "package main\nvar value = `first\n      { [ (\n  last`";
       await start("indentation.go", source);
       await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-      expect(editor.getText()).toBe(source);
+      assert.equal(editor.getText(), source);
     });
     it("preserves multiline comment interiors during reindent", async () => {
       const source = "/* first\n      { [ (\n  last */";
       await start("indentation.go", source);
       await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-      expect(editor.getText()).toBe(source);
+      assert.equal(editor.getText(), source);
     });
   });
   it("aligns switch and select cases with their owning statement", async () => {
@@ -64,29 +66,29 @@ describe("go conservative indentation", () => {
         "test.go",
         "package main\nfunc main() {\n  " + text.replace(/\n/g, "\n  ") + "\n}",
       );
-      expect(await editor.suggestedIndentForBufferRow(3)).toBe(1);
-      expect(await editor.suggestedIndentForBufferRow(4)).toBe(2);
-      expect(await editor.suggestedIndentForBufferRow(5)).toBe(1);
-      expect(await editor.suggestedIndentForBufferRow(7)).toBe(1);
+      assert.equal(await editor.suggestedIndentForBufferRow(3), 1);
+      assert.equal(await editor.suggestedIndentForBufferRow(4), 2);
+      assert.equal(await editor.suggestedIndentForBufferRow(5), 1);
+      assert.equal(await editor.suggestedIndentForBufferRow(7), 1);
     }
   });
   it("indents grouped module requirements and aligns the closing parenthesis", async () => {
     await start("go.mod", "module example.org/demo\nrequire (\nexample.org/module v1.0.0\n)");
     await editor.autoIndentBufferRows(0, 3);
-    expect(editor.lineTextForBufferRow(2)).toBe("  example.org/module v1.0.0");
-    expect(editor.lineTextForBufferRow(3)).toBe(")");
+    assert.equal(editor.lineTextForBufferRow(2), "  example.org/module v1.0.0");
+    assert.equal(editor.lineTextForBufferRow(3), ")");
   });
   it("balances template branches and complete inline template actions", async () => {
     await start("test.gotmpl", "{{ if .Ready }}\n  ready\n{{ else }}\n  waiting\n{{ end }}");
-    expect(await editor.suggestedIndentForBufferRow(1)).toBe(1);
-    expect(await editor.suggestedIndentForBufferRow(2)).toBe(0);
-    expect(await editor.suggestedIndentForBufferRow(3)).toBe(1);
-    expect(await editor.suggestedIndentForBufferRow(4)).toBe(0);
+    assert.equal(await editor.suggestedIndentForBufferRow(1), 1);
+    assert.equal(await editor.suggestedIndentForBufferRow(2), 0);
+    assert.equal(await editor.suggestedIndentForBufferRow(3), 1);
+    assert.equal(await editor.suggestedIndentForBufferRow(4), 0);
     editor.setText("{{ if .Ready }}ready{{ end }}");
     await editor.whenGrammarSettled();
     editor.setCursorBufferPosition([0, Infinity]);
     await editor.insertNewline();
-    expect(editor.lineTextForBufferRow(1)).toBe("");
+    assert.equal(editor.lineTextForBufferRow(1), "");
   });
 
   it("preserves multiline raw values and comments in templates", async () => {
@@ -96,7 +98,7 @@ describe("go conservative indentation", () => {
     ]) {
       await start("literal.gotmpl", source);
       await editor.autoIndentBufferRows(0, editor.getLastBufferRow());
-      expect(editor.getText()).toBe(source);
+      assert.equal(editor.getText(), source);
     }
   });
 
@@ -108,10 +110,10 @@ describe("go conservative indentation", () => {
         await editor.insertText(character, { autoIndent: true, autoDecreaseIndent: true });
         await editor.whenGrammarSettled();
         if (editor.lineTextForBufferRow(2).trim() !== tag) {
-          expect(editor.lineTextForBufferRow(2).startsWith("  ")).toBe(true);
+          assert.equal(editor.lineTextForBufferRow(2).startsWith("  "), true);
         }
       }
-      expect(editor.lineTextForBufferRow(2)).toBe(tag);
+      assert.equal(editor.lineTextForBufferRow(2), tag);
     }
   });
 
@@ -128,7 +130,7 @@ describe("go conservative indentation", () => {
         await editor.insertText(character, { autoIndent: true, autoDecreaseIndent: true });
         await editor.whenGrammarSettled();
       }
-      expect(editor.lineTextForBufferRow(row)).toBe(expected);
+      assert.equal(editor.lineTextForBufferRow(row), expected);
     }
   });
 
@@ -139,7 +141,7 @@ describe("go conservative indentation", () => {
       await editor.insertText(character, { autoIndent: true, autoDecreaseIndent: true });
       await editor.whenGrammarSettled();
     }
-    expect(editor.lineTextForBufferRow(2)).toBe("    {{ end }} output");
+    assert.equal(editor.lineTextForBufferRow(2), "    {{ end }} output");
   });
 
   it("bounds the preceding template text inspected when a standalone end tag is typed", async () => {
@@ -150,6 +152,6 @@ describe("go conservative indentation", () => {
       await editor.insertText(character, { autoIndent: true, autoDecreaseIndent: true });
       await editor.whenGrammarSettled();
     }
-    expect(editor.lineTextForBufferRow(row)).toBe("{{ end }}");
+    assert.equal(editor.lineTextForBufferRow(row), "{{ end }}");
   });
 });

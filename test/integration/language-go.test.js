@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Go Tree-sitter indentation", () => {
   beforeEach(async () => {
     await lumine.packages.activatePackage("language-go");
@@ -9,7 +11,7 @@ describe("Go Tree-sitter indentation", () => {
     editor.setText("package main\nfunc main() {\nvalue := 1\n}\n");
     await editor.languageMode.ready;
 
-    expect(editor.suggestedIndentForBufferRow(2)).toBe(1);
-    expect(editor.suggestedIndentForBufferRow(3)).toBe(0);
+    assert.equal(editor.suggestedIndentForBufferRow(2), 1);
+    assert.equal(editor.suggestedIndentForBufferRow(3), 0);
   });
 });
